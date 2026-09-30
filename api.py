@@ -2,19 +2,13 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 
-import rag
-
-# PRUEBA TEMPORAL:
-# Cargamos la librería sentence-transformers,
-# pero NO cargamos todavía el modelo SBERT.
-from sentence_transformers import SentenceTransformer
+from rag_onnx import responder
 
 
 app = FastAPI(
     title="tIAnqui API",
     version="1.0.0"
 )
-
 
 app.add_middleware(
     CORSMiddleware,
@@ -33,14 +27,10 @@ class ProductoRequest(BaseModel):
 def inicio():
     return {
         "ok": True,
-        "mensaje": "API funcionando con sentence-transformers importado"
+        "mensaje": "tIAnqui API funcionando con ONNX"
     }
 
 
 @app.post("/analizar")
 def analizar_producto(request: ProductoRequest):
-    return {
-        "ok": True,
-        "mensaje": "SentenceTransformer importado, modelo todavía no cargado",
-        "producto": request.producto
-    }
+    return responder(request.producto)
