@@ -1,8 +1,10 @@
-streamlit
+﻿streamlit
 pandas
 numpy
 scikit-learn
-sentence-transformers
+onnxruntime
+transformers
+huggingface-hub
 openai
 fastapi
 uvicorn
