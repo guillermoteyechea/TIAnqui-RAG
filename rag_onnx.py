@@ -55,7 +55,7 @@ def llamar_llm(prompt: str, model: str = "gpt-5.4-mini") -> str:
     api_key = os.environ.get("OPENAI_API_KEY")
 
     if not api_key:
-        raise ValueError("No se encontrÃ³ la variable OPENAI_API_KEY.")
+        raise ValueError("No se encontró la variable OPENAI_API_KEY.")
 
     client = OpenAI(api_key=api_key)
 
@@ -72,13 +72,13 @@ def reescribir_consulta_con_llm(consulta_usuario: str) -> str:
 Eres un normalizador de consultas para comercio internacional.
 
 Tarea:
-- Corrige ortografÃa.
+- Corrige ortografía.
 - Reduce diminutivos y variantes a su producto base.
 - Conserva el significado.
-- Devuelve SOLO una lÃnea.
+- Devuelve SOLO una línea.
 - Devuelve SOLO el nombre del producto principal, que debe ser una fruta, verdura, hortaliza o en general tambien frutos secos, como nueces. Tambien considera las bebidas.
 - Sin comillas.
-- Sin explicaciÃ³n.
+- Sin explicación.
 
 Ejemplos:
 tequilita -> tequila
@@ -96,7 +96,7 @@ Consulta: {consulta_usuario}
 
 def es_producto_valido(consulta_usuario: str) -> bool:
     prompt = f"""
-Responde Ãºnicamente con SI o NO.
+Responde únicamente con SI o NO.
 
 La siguiente consulta se refiere claramente a una fruta, verdura, hortaliza, grano, fruto seco o bebida?
 
@@ -195,48 +195,82 @@ def buscar_exportaciones_por_fraccion(
     return resultados
 
 
-# =========================
-# Encoder ONNX ligero
-# =========================
 class ONNXSentenceEncoder:
     def __init__(self):
         self.tokenizer = AutoTokenizer.from_pretrained(MODEL_REPO)
-        onnx_path = hf_hub_download(repo_id=MODEL_REPO, filename="onnx/model.onnx")
+        onnx_path = hf_hub_download(
+            repo_id=MODEL_REPO,
+            filename="onnx/model.onnx"
+        )
+
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = 1
         opts.inter_op_num_threads = 1
+
         self.session = ort.InferenceSession(
-            onnx_path, sess_options=opts, providers=["CPUExecutionProvider"]
+            onnx_path,
+            sess_options=opts,
+            providers=["CPUExecutionProvider"]
         )
 
-    def encode(self, textos, convert_to_numpy=True,
-               normalize_embeddings=True, show_progress_bar=False):
+    def encode(
+        self,
+        textos,
+        convert_to_numpy=True,
+        normalize_embeddings=True,
+        show_progress_bar=False
+    ):
         if isinstance(textos, str):
             textos = [textos]
+
         resultados = []
+
         for inicio in range(0, len(textos), 32):
             lote = textos[inicio:inicio + 32]
+
             inputs = self.tokenizer(
-                lote, padding=True, truncation=True, return_tensors="np"
+                lote,
+                padding=True,
+                truncation=True,
+                return_tensors="np"
             )
+
             feed = {
                 "input_ids": inputs["input_ids"].astype(np.int64),
                 "attention_mask": inputs["attention_mask"].astype(np.int64),
                 "token_type_ids": inputs.get(
-                    "token_type_ids", np.zeros_like(inputs["input_ids"])
+                    "token_type_ids",
+                    np.zeros_like(inputs["input_ids"])
                 ).astype(np.int64),
             }
+
             token_embeddings = self.session.run(None, feed)[0]
-            mask = np.expand_dims(inputs["attention_mask"].astype(np.float32), -1)
+
+            mask = np.expand_dims(
+                inputs["attention_mask"].astype(np.float32),
+                -1
+            )
+
             embeddings = (
                 np.sum(token_embeddings * mask, axis=1)
                 / np.clip(np.sum(mask, axis=1), 1e-9, None)
             )
+
             if normalize_embeddings:
                 embeddings /= np.clip(
-                    np.linalg.norm(embeddings, axis=1, keepdims=True), 1e-12, None
+                    np.linalg.norm(
+                        embeddings,
+                        axis=1,
+                        keepdims=True
+                    ),
+                    1e-12,
+                    None
                 )
-            resultados.append(embeddings.astype(np.float32))
+
+            resultados.append(
+                embeddings.astype(np.float32)
+            )
+
         return np.vstack(resultados)
 
 
@@ -268,7 +302,7 @@ def cargar_o_generar_embeddings(model, textos):
             print("Embeddings cargados desde cache.")
             return embeddings_cache
 
-        print("El texto cambiÃ³. Regenerando embeddings...")
+        print("El texto cambió. Regenerando embeddings...")
 
     embeddings = generar_embeddings_tax(model, textos)
 
@@ -284,7 +318,7 @@ def cargar_o_generar_embeddings(model, textos):
 
 
 # =========================
-# BÃºsqueda semÃ¡ntica
+# Búsqueda semántica
 # =========================
 def buscar_con_sbert_tax(
     consulta,
@@ -402,7 +436,7 @@ def buscar_con_sbert_tax(
 
         return resultados
 
-    # 4. Fallback semÃ¡ntico SBERT
+    # 4. Fallback semántico SBERT
     consulta_emb = model.encode(
         [consulta_limpia],
         convert_to_numpy=True,
@@ -437,7 +471,7 @@ def buscar_con_sbert_tax(
 
 
 # =========================
-# InicializaciÃ³n UNA vez
+# Inicialización UNA vez
 # =========================
 def inicializar_rag():
     global RAG_INICIALIZADO
@@ -456,7 +490,11 @@ def inicializar_rag():
     if APIKEY_PATH.exists():
         cargar_api_key()
 
-    print("Cargando modelo semantico con ONNX Runtime...")
+    # Import pesado SOLO cuando llega la primera consulta.
+    # Así Render puede levantar FastAPI/Uvicorn sin cargar PyTorch.
+    print("Cargando SentenceTransformer...")
+
+    print("Cargando modelo sem?ntico con ONNX Runtime...")
     model = ONNXSentenceEncoder()
 
     print("Cargando archivos de datos...")
@@ -485,7 +523,7 @@ def inicializar_rag():
         "Fracción": "fraccion",
         "Uso": "uso",
         "Impuesto importación": "impuesto_importacion"
-})
+    })
 
     exportaciones = exportaciones.rename(columns={
         "Fracción": "fraccion",
@@ -611,12 +649,12 @@ def consultar_producto_web(consulta_usuario: str):
 
     valor_norte_america = obtener_valor_por_pais(
         datos_exportacion,
-        "amÃ©rica del norte"
+        "américa del norte"
     )
 
     valor_espana = obtener_valor_por_pais(
         datos_exportacion,
-        "espaÃ±a"
+        "españa"
     )
 
     resultado_estimacion = estimar_potencial_exportacion(
